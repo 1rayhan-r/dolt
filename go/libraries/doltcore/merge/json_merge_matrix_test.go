@@ -26,15 +26,16 @@ import (
 	"github.com/dolthub/dolt/go/store/prolly/tree"
 )
 
-// TestJsonMergeMatrix runs a three-way merge of one JSON cell for every combination of:
+// TestJsonMergeMatrix checks that a three-way merge of a JSON cell gives the right document, or a conflict where one is
+// expected, for every combination of:
 //   - what each side did to a "subject" key (every reachable base/left/right presence and value combination),
 //   - the kind of value the subject holds,
 //   - how the subject's name sorts against a "companion" key that both sides edit without conflict,
 //   - how deeply the two keys are nested,
 //   - whether the document is small or spans many chunks.
 //
-// Both sides always edit the companion, so the cell is changed on both sides and the merge has to look
-// inside the document.
+// Both sides always edit the companion, so the cell is changed on both sides and the merge has to look inside the
+// document instead of taking one side's whole value. Each case is merged in both directions.
 func TestJsonMergeMatrix(t *testing.T) {
 	t.Run("small documents", func(t *testing.T) {
 		testSchemaMerge(t, jsonMergeMatrixTests(t, false))
@@ -110,8 +111,12 @@ const (
 	companionMerged = `{"l": "v1", "r": "v1"}`
 )
 
-// matrixDocument returns the top-level fields of a document holding the companion and, unless |subject| is
-// absent, the subject, both nested under |path|.
+// matrixDocument returns the top-level fields of one commit's version of a matrix document.
+//   - |path| is the chain of object keys the subject and companion are nested under; empty means the top level.
+//   - |rel| names the subject and companion keys.
+//   - |companion| is the companion's value in this commit.
+//   - |kind| is the kind of value the subject holds, and |subject| indexes its values for this commit, or is absent to
+//     leave the subject out.
 func matrixDocument(t *testing.T, path []string, rel jsonKeyRelationship, companion string, kind jsonValueKind, subject int) map[string]interface{} {
 	fields := map[string]interface{}{rel.companion: parseMatrixJson(t, companion)}
 	if subject != absent {
